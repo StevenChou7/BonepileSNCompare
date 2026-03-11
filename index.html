@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bonepile SN Compare</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --border: #2d3a4d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --repaired: #3fb950;
+      --new-failed: #f85149;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      margin: 0;
+      padding: 2rem;
+      line-height: 1.5;
+    }
+
+    h1 {
+      font-weight: 700;
+      font-size: 1.75rem;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 2rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      max-width: 1000px;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 700px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .column {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .column label {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    textarea {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      resize: vertical;
+      min-height: 200px;
+    }
+
+    textarea::placeholder {
+      color: var(--muted);
+      opacity: 0.7;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
+    }
+
+    .actions {
+      margin-bottom: 2rem;
+    }
+
+    .btn-compare {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 1rem;
+      padding: 0.75rem 1.75rem;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn-compare:hover {
+      background: #79b8ff;
+    }
+
+    .btn-compare:active {
+      transform: scale(0.98);
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      max-width: 1000px;
+    }
+
+    @media (max-width: 500px) {
+      .results {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+
+    .result-card.repaired {
+      border-left: 4px solid var(--repaired);
+    }
+
+    .result-card.new-failed {
+      border-left: 4px solid var(--new-failed);
+    }
+
+    .result-card .label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .result-card .value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.75rem;
+      font-weight: 600;
+    }
+
+    .result-card.repaired .value {
+      color: var(--repaired);
+    }
+
+    .result-card.new-failed .value {
+      color: var(--new-failed);
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>Bonepile SN Compare</h1>
+  <p class="subtitle">比較昨日與今日 Bonepile 序號清單，計算修復與新故障數量。</p>
+
+  <div class="layout">
+    <div class="column">
+      <label for="yesterday">Yesterday Bonepile SN</label>
+      <textarea id="yesterday" placeholder="每行一個序號，或使用逗號、空格分隔"></textarea>
+    </div>
+    <div class="column">
+      <label for="today">Today Bonepile SN</label>
+      <textarea id="today" placeholder="每行一個序號，或使用逗號、空格分隔"></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn-compare" id="compare">Compare</button>
+  </div>
+
+  <div class="results hidden" id="results">
+    <div class="result-card repaired">
+      <div class="label">Repaired units</div>
+      <div class="value" id="repaired-count">0</div>
+      <div class="label">在昨日清單中但不在今日清單中</div>
+    </div>
+    <div class="result-card new-failed">
+      <div class="label">New failed units</div>
+      <div class="value" id="new-failed-count">0</div>
+      <div class="label">在今日清單中但不在昨日清單中</div>
+    </div>
+  </div>
+
+  <script>
+    function parseList(raw) {
+      return raw
+        .split(/[\n,\s]+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+    }
+
+    function unique(arr) {
+      return [...new Set(arr)];
+    }
+
+    document.getElementById('compare').addEventListener('click', function () {
+      const yesterdayRaw = document.getElementById('yesterday').value;
+      const todayRaw = document.getElementById('today').value;
+
+      const yesterdaySet = new Set(unique(parseList(yesterdayRaw)));
+      const todaySet = new Set(unique(parseList(todayRaw)));
+
+      let repaired = 0;
+      yesterdaySet.forEach(sn => {
+        if (!todaySet.has(sn)) repaired++;
+      });
+
+      let newFailed = 0;
+      todaySet.forEach(sn => {
+        if (!yesterdaySet.has(sn)) newFailed++;
+      });
+
+      document.getElementById('repaired-count').textContent = repaired;
+      document.getElementById('new-failed-count').textContent = newFailed;
+      document.getElementById('results').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>
